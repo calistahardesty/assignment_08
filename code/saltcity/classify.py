@@ -14,12 +14,11 @@ cut-offs go, then check your rules against the survey with the scorer
 (`python code/check_score.py`). Look at your results on the charts, too: if
 "on the way to work" visits show up at 2 p.m., your rules are off.
 
-You start from a baseline that works: it uses only the clock. Run check_score.py
-on it first. It agrees with the survey on about 76% of visits, and never says
-"other" (0%). To pass you need 85% overall and 60% for every reason. Look at
-what it gets wrong (most_confused_with), ask what would tell those visits apart
-— usually a place, not a time: d_home, d_work, detour, has_work — change one
-thing, and score again.
+The baseline used only the clock (about 76%). These rules add *place*: a
+commute visit has to be on the way (a small detour), a "during work" visit has
+to be near work, and a visit that is none of those is "near home" only when the
+shop really is near home — otherwise it is "other". A member with no Work can
+never have a workday reason.
 
 Keep your cut-offs in named constants at the top of this file, like these, so
 they are easy to find and change.
@@ -28,7 +27,7 @@ they are easy to find and change.
 import numpy as np
 import pandas as pd
 
-from .settings import (  # noqa: F401  (OTHER: the baseline never uses it — yet)
+from .settings import (
     DURING_WORK,
     NEAR_HOME,
     ON_THE_WAY_HOME,
@@ -36,9 +35,15 @@ from .settings import (  # noqa: F401  (OTHER: the baseline never uses it — ye
     OTHER,
 )
 
+# --- When ---------------------------------------------------------------------------
 WORK_STARTS_BY = 10.0     # hour: weekday visits before this are the commute in
 WORK_ENDS_BY = 15.5       # hour: weekday visits before this are during work
 EVENING_ENDS_BY = 19.5    # hour: weekday visits before this are the commute home
+
+# --- Where --------------------------------------------------------------------------
+ON_THE_WAY_KM = 1.0       # detour: a shop adding less than this is on the commute
+NEAR_WORK_KM = 1.5        # d_work: a shop closer than this is near work
+NEAR_HOME_KM = 3.0        # d_home: a shop closer than this is near home
 
 
 def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
@@ -47,19 +52,32 @@ def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
 
     A new DataFrame, same rows in the same order; `visits` is not changed.
 
-    The baseline: `np.select` checks the conditions in order and gives each row
-    the reason of the first one that is true, or the default. Improve it.
+    `np.select` checks the conditions in order and gives each row the reason of
+    the first one that is true, or the default. Comparisons with a missing
+    value (no Work: `detour` and `d_work` are NaN) are False, so members with no
+    Work fall through to "near home" or "other".
     """
     result = visits.copy()
     weekday = result["weekday"]
     hour = result["hour"]
+    has_work = result["has_work"]
+
+    on_the_way = has_work & (result["detour"] < ON_THE_WAY_KM)
+    near_work = has_work & (result["d_work"] < NEAR_WORK_KM)
+    near_home = result["d_home"] < NEAR_HOME_KM
+
+    morning = weekday & (hour < WORK_STARTS_BY)
+    workday = weekday & (hour >= WORK_STARTS_BY) & (hour < WORK_ENDS_BY)
+    evening = weekday & (hour >= WORK_ENDS_BY) & (hour < EVENING_ENDS_BY)
+
     result["reason"] = np.select(
         [
-            weekday & (hour < WORK_STARTS_BY),
-            weekday & (hour < WORK_ENDS_BY),
-            weekday & (hour < EVENING_ENDS_BY),
+            morning & on_the_way,
+            workday & near_work,
+            evening & on_the_way,
+            near_home,
         ],
-        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME],
-        default=NEAR_HOME,
+        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME, NEAR_HOME],
+        default=OTHER,
     )
     return result
