@@ -171,4 +171,3 @@ def make_choropleth(zips: gpd.GeoDataFrame, table: pd.DataFrame, column: str,
 def close(fig: Figure) -> None:
     """Free a matplotlib Figure once Streamlit has drawn it.  *(Provided.)*"""
     plt.close(fig)
-    
