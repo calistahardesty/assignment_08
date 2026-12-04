@@ -1,12 +1,40 @@
-Write your reflection here.
+This assignment was about turning a year of coffee orders into a decision:
+where should Salt City open shop #4? The owner's first idea was Clay, because
+that is where the most loyalty members live. But my dashboard showed that the
+best spot is actually ZIP 13057, with 3,372 visits, while the next best ZIP
+had only 43. Clay was not even in the top 10. The reason is that people buy
+coffee where they are when they want it, not just where they live. Members
+who live in Clay mostly buy on the way to work or during work, so their
+visits count toward their work ZIP instead. Where members live and where
+they are when they buy are two different maps, and only the second one shows
+real demand.
 
-See reflection.md for what makes a good reflection — be specific, use the
-terminology from this assignment (heatmap, violin plot, interactive chart, hover,
-Folium marker, popup, choropleth, GeoJSON, polygon, spatial join,
-point-in-polygon, coordinate reference system, projection, centroid, haversine
-distance, feature engineering, rule-based classification, validation set,
-agreement, anchor, site score), and make it actionable.
+The hardest and most interesting part was the classifier. The baseline only
+used the time of day and got about 76% agreement with the survey. It was only
+53% right on "near home" because it called every weekday morning visit "on
+the way to work," even for people with no job or when the shop was next to
+their house. It also never said "other," so it got 0% on that one. I added
+rules based on place, not just time: a commute visit has to add less than
+1 km to the trip between home and work (the detour), a "during work" visit
+has to be within 1.5 km of work, and anything else is "near home" only if
+the shop is within 3 km of home. Otherwise it is "other." That brought me up
+to 87% overall, with every reason above 80%. I learned that this is called
+rule-based classification. It is not machine learning, because I wrote the
+rules myself, and the scorer works like a validation set that checks my rules
+without showing me the answers.
 
-Two questions to answer along the way:
-- Why does the "where members live" map point to the wrong place?
-- What can't this data tell you? (Think about the members who live in Clay.)
+Part 1 used GeoPandas. A spatial join found which ZIP each member's home and
+work were in, and I learned that you have to switch to meters (EPSG:32618)
+before finding the center of a ZIP, because degrees of longitude and latitude
+are not the same size. For the charts, I used seaborn heatmaps to show when
+the shops are busy and which reasons happen at which hours, violin plots to
+show how much people spend, Plotly for interactive monthly lines, a Folium
+map of the shops, and choropleths that color each ZIP by members, visits or
+site score.
+
+Ruff found problems at the end of my files again, but this time it was spaces
+on the last blank line from pressing Enter after an indented line. Next time
+I will run ruff check after every file. I would also like to try improving
+my classifier more, for example by loosening the detour cutoff, since some
+real commute stops were labeled "other." And I will always check whether the
+obvious answer is actually supported by the data before trusting it.
